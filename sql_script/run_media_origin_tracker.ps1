@@ -120,6 +120,7 @@ Write-Host "Home:      $HomeDirectory"
 Write-Host "DB:        $DbPath"
 Write-Host "SQL:       $SqlPath"
 Write-Host "author_id: $AuthorId (from config.env chat_thread)"
+Write-Host 'sort:      duration_ratio DESC, duration DESC'
 if ($PSBoundParameters.ContainsKey('OriginDaysLast')) {
     Write-Host "last_n_days: $OriginDaysLast"
 } else {

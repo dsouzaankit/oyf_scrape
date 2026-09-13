@@ -207,6 +207,7 @@ Write-Host "author_id: $AuthorId"
 Write-Host "source:    stg_all_unlocks ($mediaScope)"
 Write-Host "years:     approx_origin_date in $EndYear .. $StartYear (inclusive)"
 Write-Host "images:    $(if ($IncludeImages) { 'included' } else { 'excluded' })"
+Write-Host 'sort:      duration_ratio DESC NULLS LAST, duration DESC NULLS LAST, unlock_date DESC'
 if (-not $Writable) {
     Write-Host 'Mode:      read-only (pass -Writable to allow writes)'
 }

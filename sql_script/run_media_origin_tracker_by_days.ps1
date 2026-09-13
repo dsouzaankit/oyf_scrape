@@ -146,6 +146,7 @@ Write-Host "SQL:       $SqlPath"
 Write-Host "config.env: $configPath"
 Write-Host "author_id: $AuthorId (from config.env chat_thread)"
 Write-Host "last_n_days windows: $($Days -join ', ')"
+Write-Host 'sort:      duration_ratio DESC, duration DESC'
 if (-not $Writable) {
     Write-Host 'Mode:      read-only (pass -Writable to allow writes)'
 }
