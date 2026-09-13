@@ -377,7 +377,7 @@ Built-in optional filters (edit CTEs in the SQL file, or let PS1 inject values):
 | `author_filter` | Restrict to author id(s); PS1 sets from `config.env` `chat_thread` |
 | `msg_text_filter` | Substring match on message text |
 | `media_id_filter` | Specific media IDs |
-| `origin_days_filter` | `approx_origin_date` within last N days (`null` = no limit) |
+| `origin_days_filter` | Band-matched `approx_origin_date` within last N days (`null` = no limit). Unmatched rows (`1900-01-01`) stay only if `media_id >=` that author’s min active wall `media_id` in the same window (`wall_media_id_floor`). |
 | `unlocked_media` | Always excludes `media_id` values present in `stg_all_unlocks` |
 
 ### Purchases / unlocked media origin
@@ -386,7 +386,7 @@ Built-in optional filters (edit CTEs in the SQL file, or let PS1 inject values):
 
 **Purchases + images (`_purchs_imgs_incl`):** `sql_script/media_origin_date_tracker_multi_author_purchs_imgs_incl.sql` — purchases unlocks with optional images (`include_images_filter`; default include). Adds `media_kind` (`video` / `image`). Filters **`approx_origin_date`** by inclusive calendar years (`origin_year_filter`: start = newer, end = older).
 
-**Note (video-only purchases day windows):** `last_n_days` filters on **`approx_origin_date`** (estimated wall-post date), not `unlock_date` (when you purchased). Use `-Days 365` or edit `origin_days_filter` in the SQL if recent unlocks have older wall origins.
+**Note (video-only purchases day windows):** `last_n_days` filters on **band-matched `approx_origin_date`**, not `unlock_date`. Unmatched (`1900`) unlocks are kept only when `media_id` is at/above the author’s min wall `media_id` in that window. Use `-Days 365` or edit `origin_days_filter` if recent unlocks have older wall origins.
 
 | Script | Description |
 |--------|-------------|

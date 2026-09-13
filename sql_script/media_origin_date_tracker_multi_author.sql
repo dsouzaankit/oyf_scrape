@@ -4,7 +4,8 @@
 -- Optional author filter: empty list = all authors; add IDs to restrict.
 -- Optional msg text filter: empty list = all messages; add substrings to match (case-insensitive).
 -- Optional media_id filter: empty list = all media; add bigint IDs to restrict.
--- Optional origin days filter: null last_n_days = all dates; else approx_origin_date within last N days.
+-- Optional origin days filter: null last_n_days = all dates; else band-matched approx_origin_date
+-- within last N days, or unmatched (1900) only when media_id >= min wall media_id in that window.
 -- Excludes media_id values present in stg_all_unlocks (paid purchases).
 
 -- await instance.closeSync();
@@ -127,6 +128,15 @@ qualify row_number() over (
 	order by posted_ts desc
 ) = 1
 )
+-- Smallest active wall media_id with posted_date in the last_n_days window (empty when filter is null).
+, wall_media_id_floor as (
+select author_id
+, min(cast(json_extract_string(media, '$.id') as bigint)) as min_media_id
+from t21
+where (select last_n_days from origin_days_filter) is not null
+and posted_date >= current_date - (select last_n_days from origin_days_filter)
+group by author_id
+)
 
 select
 t1.msg_text
@@ -166,7 +176,19 @@ and (
 )
 and (
 	(select last_n_days from origin_days_filter) is null
-	or coalesce(t2g.posted_date, current_date) >= current_date - (select last_n_days from origin_days_filter)
+	or (
+		t2g.posted_date is not null
+		and t2g.posted_date >= current_date - (select last_n_days from origin_days_filter)
+	)
+	or (
+		t2g.posted_date is null
+		and exists (
+			select 1
+			from wall_media_id_floor f
+			where f.author_id = t1.author_id
+			and t1.media_id >= f.min_media_id
+		)
+	)
 )
 -- One row per message (chat_id) that contains the media; re-sent media in newer messages still appears on both rows.
 qualify row_number() over (partition by t1.author_id, t1.media_id, t1.chat_id order by created_date desc) = 1

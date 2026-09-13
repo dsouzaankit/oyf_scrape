@@ -157,7 +157,7 @@ try {
         Write-Host ''
         Write-Host ('=' * 72)
         Write-Host "last_n_days: $dayWindow"
-        Write-Host "unlocked media_id with approx_origin_date within last $dayWindow days"
+        Write-Host "unlocked media_id with approx_origin_date within last $dayWindow days (unmatched 1900 kept only if media_id >= wall floor)"
         Write-Host ('=' * 72)
 
         $sql = Get-MediaOriginSql -SqlTemplate $sqlTemplate -AuthorId $AuthorId -OriginDays $dayWindow
