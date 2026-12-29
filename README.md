@@ -448,10 +448,12 @@ Parameters shared by both: `-HomeDirectory`, `-SqlPath`, `-ConfigPath`, `-DuckDb
    - `hasMore=false`
    - batch newest (raw API batch) is before the 730-day cutoff (entire page below window)
    - batch newest **within the window** is **strictly older than** DB **high watermark** (`max(postedAt)` in the window) **and** `insertCount === 0`
+   - **Only the main feed (`/users/<id>/posts`) can stop the scroll.** The profile page also requests photo/video preview strips (`/posts/photos`, `/posts/videos`, `limit=3`; logged as `Wall API preview batch`) with their own `hasMore=false` and possibly very old dates. They are loaded, but never trigger a stop or advance force-backfill expiration.
 5. **No low-watermark stop** — once scrolling starts, it is **not** stopped merely because the batch is below DB `min(postedAt)`; scroll continues toward the 730-day cutoff unless rule 4 applies.
 6. **Maiden author** (no rows for `author.id`): high watermark is null — rule 4 does not apply; scroll continues until cutoff or `hasMore=false`.
 7. **Keep scrolling** when `insertCount > 0` (new or gap-fill rows), even if batch newest is below the high watermark.
 8. **Safety cap** — 500 scroll iterations per run.
+9. **Hidden tab** — the site does not load more posts while its tab is hidden, so each wall/purchases scroll first checks visibility and, only if hidden, restores a minimized window and brings the tab to the front.
 
 **Typical caught-up incremental run:** API returns the latest posts first. Landing batches have `batchMax < dbMax`, all IDs already in DB (`insertCount === 0`) → high-watermark stop fires immediately; no scroll loop.
 

@@ -3326,6 +3326,19 @@ function wallPostsApiUrlMatches(url) {
     return url.includes('/posts') && url.includes('publish_date_desc');
 }
 
+/**
+ * True only for the main wall feed (/users/<id>/posts). The profile page also requests preview strips
+ * (/posts/photos and /posts/videos, limit=3) and possibly pinned=1; each has its own hasMore and dates.
+ */
+function isMainWallFeedUrl(url) {
+    try {
+        const { pathname, searchParams } = new URL(url);
+        return /\/posts\/?$/.test(pathname) && searchParams.get('pinned') !== '1';
+    } catch (_) {
+        return false;
+    }
+}
+
 /** Normalize post + message unlocks from posts/paid/all into a shared shape for stg_all_unlocks. */
 function normalizeUnlockForDb(item) {
     if (!item || item.id == null) return null;
@@ -3898,7 +3911,28 @@ async function safePageEvaluate(pageFn, fallbackUrl) {
     }
 }
 
+/** The site only lazy-loads while its tab is visible: if hidden, restore a minimized window and front the tab. */
+async function ensureScrapeTabVisible() {
+    let cdp;
+    try {
+        if (!page || page.isClosed()) return;
+        if (await page.evaluate(() => document.visibilityState) === 'visible') return;
+        cdp = await page.createCDPSession();
+        const { windowId, bounds } = await cdp.send('Browser.getWindowForTarget');
+        if (bounds.windowState === 'minimized') {
+            await cdp.send('Browser.setWindowBounds', { windowId, bounds: { windowState: 'normal' } });
+        }
+        await page.bringToFront();
+        logStep('Scrape tab was hidden (posts do not load while hidden); brought it to the front.');
+    } catch (err) {
+        console.log(`Could not bring scrape tab to front: ${err.message}`);
+    } finally {
+        await cdp?.detach().catch(() => {});
+    }
+}
+
 async function scrollDnWall() {
+    await ensureScrapeTabVisible();
     try {
         await safePageEvaluate(() => {
       window.scrollBy(0, 20000);
@@ -4395,6 +4429,7 @@ let needToScrollDn = true;
     const onWallResponse = async (response) => {
         const url = response.url();
         if (!wallPostsApiUrlMatches(url)) return;
+        const isMainFeed = isMainWallFeedUrl(url);
         wallResponsesInFlight += 1;
         try {
             const jsonResponse = await response.json();
@@ -4403,7 +4438,7 @@ let needToScrollDn = true;
                 const { minMs: batchMinMs, maxMs: batchMaxMs } = getBatchMinMaxPostedAtMs(trimmed);
                 const list = filterWallPostsByMinPostedAt(trimmed, wallMinPostedAtMs);
                 console.log(
-                    `Wall API batch: ${trimmed.length} posts (${list.length} within ${wallMaxAgeDays} window)` +
+                    `Wall API ${isMainFeed ? '' : 'preview '}batch: ${trimmed.length} posts (${list.length} within ${wallMaxAgeDays} window)` +
                     (batchMaxMs != null ? `, newest ${new Date(batchMaxMs).toISOString()}` : '') +
                     (batchMinMs != null ? `, oldest ${new Date(batchMinMs).toISOString()}` : '')
                 );
@@ -4424,6 +4459,9 @@ let needToScrollDn = true;
                 if (batchIds.length > 0) {
                     await markScrapeIdsActive('stg_wall_posts', batchIds);
                 }
+                // Preview strips can hold years-old posts and end with hasMore=false: load them,
+                // but never let them stop the feed scroll or advance the expire frontier.
+                if (!isMainFeed) return;
                 if (wallExpireTracker) {
                     await wallExpireTracker.onBatch({ batchMaxMs, runDatetime: new Date() });
                 }
